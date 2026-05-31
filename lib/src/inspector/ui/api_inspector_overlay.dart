@@ -95,7 +95,9 @@ class _ApiInspectorOverlayState extends State<ApiInspectorOverlay> {
     if (prev is ApiInspectorRecording && curr is ApiInspectorDone) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        Navigator.of(context, rootNavigator: true).push(
+        final nav = widget.controller.navigatorKey?.currentState ??
+            Navigator.of(context, rootNavigator: true);
+        nav.push(
           MaterialPageRoute<void>(
             builder: (_) => ApiCallsListScreen(
               controller: widget.controller,

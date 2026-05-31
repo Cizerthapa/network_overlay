@@ -15,6 +15,7 @@ class ExampleApp extends StatefulWidget {
 }
 
 class _ExampleAppState extends State<ExampleApp> {
+  final _navigatorKey = GlobalKey<NavigatorState>();
   late final ApiInspectorService _inspectorService;
   late final ApiInspectorController _inspectorController;
   late final Dio _dio;
@@ -25,6 +26,7 @@ class _ExampleAppState extends State<ExampleApp> {
     _inspectorService = ApiInspectorService();
     _inspectorController = ApiInspectorController(
       service: _inspectorService,
+      navigatorKey: _navigatorKey,
       overlayVisible: true,
     );
 
@@ -41,6 +43,7 @@ class _ExampleAppState extends State<ExampleApp> {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
+      navigatorKey: _navigatorKey,
       home: _Home(dio: _dio, inspector: _inspectorController),
       builder: (context, child) {
         return Stack(

@@ -1,6 +1,7 @@
 ## 0.0.3
 
 - **Auto-navigate to captured calls**: The inspector now automatically opens the API calls list screen when recording stops — whether the capture window times out or the user taps to stop manually. Previously, the list only appeared if the user knew to tap the bubble a second time after recording ended.
+- **Navigator context fix**: Added `navigatorKey` parameter to `ApiInspectorController`. When the overlay is placed inside `MaterialApp`'s `builder` (the recommended pattern), its context sits above the Navigator — passing the same `GlobalKey<NavigatorState>` to both `MaterialApp` and the controller resolves the "Navigator operation requested with a context that does not include a Navigator" crash on auto-navigate and bubble tap.
 
 ## 0.0.2
 
