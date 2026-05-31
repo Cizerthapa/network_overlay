@@ -18,12 +18,39 @@ class ApiCallDetailScreen extends StatelessWidget {
   /// The captured API call to display.
   final ApiCallRecord record;
 
-  bool _isErrorStatus(int code) => code == 0 || code >= 400;
+  static const _bg = Color(0xFF0D1117);
+  static const _surface = Color(0xFF161B22);
+  static const _card = Color(0xFF21262D);
+  static const _codeBlock = Color(0xFF090D12);
+  static const _border = Color(0xFF30363D);
+  static const _textPrimary = Color(0xFFE6EDF3);
+  static const _textSecondary = Color(0xFF8B949E);
+  static const _codeText = Color(0xFFCDD9E5);
+
+  bool _isError(int code) => code == 0 || code >= 400;
+
+  Color _statusColor(int code) {
+    if (code == 0 || code >= 500) return const Color(0xFFF85149);
+    if (code >= 400) return const Color(0xFFD29922);
+    if (code >= 300) return const Color(0xFF388BFD);
+    if (code >= 200) return const Color(0xFF3FB950);
+    return _textSecondary;
+  }
+
+  Color _methodColor(String method) => switch (method.toUpperCase()) {
+        'GET' => const Color(0xFF388BFD),
+        'POST' => const Color(0xFF3FB950),
+        'PUT' => const Color(0xFFD29922),
+        'DELETE' => const Color(0xFFF85149),
+        'PATCH' => const Color(0xFFDB61A2),
+        _ => _textSecondary,
+      };
 
   String _prettyJson(dynamic data) {
     try {
-      if (data == null) return 'null';
+      if (data == null) return '—';
       if (data is String) {
+        if (data.trim().isEmpty) return '—';
         try {
           return const JsonEncoder.withIndent('  ').convert(jsonDecode(data));
         } catch (_) {
@@ -36,199 +63,271 @@ class ApiCallDetailScreen extends StatelessWidget {
     }
   }
 
-  Color _statusColor(int code) {
-    if (code == 0 || code >= 500) return Colors.red;
-    if (code >= 400 && code < 500) return Colors.orange;
-    if (code >= 200 && code < 300) return Colors.green;
-    return Colors.blueGrey;
-  }
-
   @override
   Widget build(BuildContext context) {
     final statusColor = _statusColor(record.statusCode);
-    final hasStackTrace =
-        record.stackTrace != null && record.stackTrace!.trim().isNotEmpty;
-    final hasErrorMessage =
-        record.errorMessage != null && record.errorMessage!.trim().isNotEmpty;
+    final methodColor = _methodColor(record.method);
+    final hasStackTrace = record.stackTrace?.trim().isNotEmpty ?? false;
+    final hasErrorMessage = record.errorMessage?.trim().isNotEmpty ?? false;
+
     return Scaffold(
+      backgroundColor: _bg,
       appBar: AppBar(
-        title: Text(
-          '${record.method} ${Uri.parse(record.url).path}',
-          overflow: TextOverflow.ellipsis,
+        backgroundColor: _surface,
+        foregroundColor: _textPrimary,
+        elevation: 0,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: _border),
         ),
-        backgroundColor: statusColor,
-        foregroundColor: Colors.white,
+        title: Row(
+          children: [
+            _methodPill(record.method, methodColor),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                Uri.tryParse(record.url)?.path ?? record.url,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: _textPrimary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  fontFamily: 'monospace',
+                ),
+              ),
+            ),
+          ],
+        ),
         actions: [
           if (hasStackTrace)
             IconButton(
-              icon: const Icon(Icons.bug_report_outlined),
+              icon: const Icon(Icons.bug_report_outlined, size: 20),
               tooltip: 'Copy stack trace',
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: record.stackTrace!));
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Stack trace copied')),
-                );
-              },
+              onPressed: () =>
+                  _copy(context, record.stackTrace!, 'Stack trace copied'),
             ),
           IconButton(
-            icon: const Icon(Icons.copy_all),
+            icon: const Icon(Icons.terminal, size: 20),
             tooltip: 'Copy cURL',
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: record.curl));
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('cURL copied')),
-              );
-            },
+            onPressed: () => _copy(context, record.curl, 'cURL copied'),
           ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              Chip(
-                label: Text(record.method),
-                backgroundColor: statusColor.withValues(alpha: 0.15),
-                side: BorderSide(color: statusColor),
-              ),
-              Chip(
-                label: Text('${record.statusCode}'),
-                backgroundColor: statusColor.withValues(alpha: 0.15),
-                side: BorderSide(color: statusColor),
-              ),
-              Chip(
-                label: Text('${record.duration.inMilliseconds} ms'),
-                backgroundColor: Colors.blue.withValues(alpha: 0.1),
-              ),
-              if (_isErrorStatus(record.statusCode))
-                Chip(
-                  label: const Text('ERROR'),
-                  backgroundColor: Colors.red.withValues(alpha: 0.12),
-                  side: BorderSide(color: Colors.red.withValues(alpha: 0.35)),
-                  labelStyle: const TextStyle(
-                    color: Colors.red,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          _infoTile('URL', record.url),
-          const SizedBox(height: 12),
-          _expandable(context, 'cURL Command', Icons.terminal, record.curl),
+          _statsRow(statusColor),
+          const SizedBox(height: 16),
+          _urlCard(context),
+          const SizedBox(height: 10),
+          _codeSection(context, 'cURL', Icons.terminal_outlined, record.curl),
           if (hasErrorMessage) ...[
-            const SizedBox(height: 8),
-            _expandable(
+            const SizedBox(height: 10),
+            _codeSection(
               context,
-              'Error Message',
+              'Error',
               Icons.error_outline,
               record.errorMessage!,
+              accent: const Color(0xFFF85149),
               initiallyExpanded: true,
             ),
           ],
           if (hasStackTrace) ...[
-            const SizedBox(height: 8),
-            _expandable(
+            const SizedBox(height: 10),
+            _codeSection(
               context,
               'Stack Trace',
               Icons.bug_report_outlined,
               record.stackTrace!,
             ),
           ],
-          const SizedBox(height: 8),
-          _expandable(context, 'Request Body', Icons.upload_outlined,
-              _prettyJson(record.requestBody)),
-          const SizedBox(height: 8),
-          _expandable(
+          const SizedBox(height: 10),
+          _codeSection(
+            context,
+            'Request Body',
+            Icons.upload_outlined,
+            _prettyJson(record.requestBody),
+          ),
+          const SizedBox(height: 10),
+          _codeSection(
             context,
             'Response Body',
             Icons.download_outlined,
             _prettyJson(record.responseBody),
             initiallyExpanded: true,
           ),
-          const SizedBox(height: 24),
         ],
       ),
     );
   }
 
-  Widget _infoTile(String label, String value) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _methodPill(String method, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
+      ),
+      child: Text(
+        method,
+        style: TextStyle(
+          color: color,
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.5,
+        ),
+      ),
+    );
+  }
+
+  Widget _statsRow(Color statusColor) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
       children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: Colors.grey.shade600,
-            letterSpacing: 0.8,
-          ),
+        _chip(
+          record.statusCode == 0 ? 'ERR' : '${record.statusCode}',
+          statusColor,
+          prominent: true,
         ),
-        const SizedBox(height: 4),
-        SelectableText(
-          value,
-          style: TextStyle(
-            fontFamily: 'monospace',
-            fontSize: 12,
-            color: Colors.blueGrey.shade800,
-          ),
-        ),
+        _chip(record.method, _methodColor(record.method)),
+        _chip('${record.duration.inMilliseconds} ms', const Color(0xFF388BFD)),
+        if (_isError(record.statusCode))
+          _chip('ERROR', const Color(0xFFF85149)),
       ],
     );
   }
 
-  Widget _expandable(
+  Widget _chip(String label, Color color, {bool prominent = false}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: prominent ? 0.2 : 0.12),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          fontFamily: 'monospace',
+          letterSpacing: 0.3,
+        ),
+      ),
+    );
+  }
+
+  Widget _urlCard(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: _card,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: _border),
+      ),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.link, size: 13, color: _textSecondary),
+              const SizedBox(width: 6),
+              const Text(
+                'URL',
+                style: TextStyle(
+                  color: _textSecondary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                ),
+              ),
+              const Spacer(),
+              _copyIconButton(context, record.url, 'URL copied'),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SelectableText(
+            record.url,
+            style: const TextStyle(
+              color: _codeText,
+              fontFamily: 'monospace',
+              fontSize: 12,
+              height: 1.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _codeSection(
     BuildContext context,
     String title,
     IconData icon,
     String content, {
     bool initiallyExpanded = false,
+    Color? accent,
   }) {
+    final sectionColor = accent ?? _textSecondary;
+
     return Container(
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.grey.shade300),
-        borderRadius: BorderRadius.circular(8),
+        color: _card,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: accent != null ? accent.withValues(alpha: 0.35) : _border,
+        ),
       ),
+      clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
         initiallyExpanded: initiallyExpanded,
-        leading: Icon(icon, size: 20),
+        backgroundColor: _card,
+        collapsedBackgroundColor: _card,
+        iconColor: _textSecondary,
+        collapsedIconColor: _textSecondary,
+        textColor: _textPrimary,
+        collapsedTextColor: _textPrimary,
+        tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+        shape: const RoundedRectangleBorder(),
+        collapsedShape: const RoundedRectangleBorder(),
+        leading: Icon(icon, size: 16, color: sectionColor),
         title: Text(
           title,
           style: const TextStyle(
+            color: _textPrimary,
             fontSize: 13,
             fontWeight: FontWeight.w600,
           ),
         ),
         children: [
           Container(
-            padding: const EdgeInsets.all(12),
             width: double.infinity,
-            color: Colors.grey.shade50,
+            decoration: const BoxDecoration(
+              color: _codeBlock,
+              border: Border(top: BorderSide(color: _border)),
+            ),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextButton.icon(
-                  icon: const Icon(Icons.copy, size: 14),
-                  label: const Text('Copy'),
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: content));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Copied')),
-                    );
-                  },
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+                    child: _copyIconButton(context, content, 'Copied'),
+                  ),
                 ),
-                SizedBox(
-                  width: double.infinity,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
                   child: SelectableText(
                     content,
-                    style: TextStyle(
+                    style: const TextStyle(
+                      color: _codeText,
                       fontFamily: 'monospace',
-                      fontSize: 11,
-                      color: Colors.grey.shade800,
+                      fontSize: 11.5,
+                      height: 1.6,
                     ),
                   ),
                 ),
@@ -236,6 +335,37 @@ class ApiCallDetailScreen extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _copyIconButton(
+    BuildContext context,
+    String text,
+    String message,
+  ) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(4),
+      onTap: () => _copy(context, text, message),
+      child: const Padding(
+        padding: EdgeInsets.all(4),
+        child: Icon(Icons.copy_outlined, size: 14, color: _textSecondary),
+      ),
+    );
+  }
+
+  void _copy(BuildContext context, String text, String message) {
+    Clipboard.setData(ClipboardData(text: text));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message, style: const TextStyle(color: _textPrimary)),
+        backgroundColor: _card,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: const BorderSide(color: _border),
+        ),
+        duration: const Duration(seconds: 2),
       ),
     );
   }

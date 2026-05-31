@@ -144,12 +144,18 @@ class _ApiInspectorOverlayState extends State<ApiInspectorOverlay> {
                             ? Colors.red.shade600
                             : Colors.orange.shade700)
                         : Colors.green.shade600)
-                    : const Color(0xFF2D2D3A);
+                    : const Color(0xFF2C3E50);
 
-            final String label = switch (state) {
-              final ApiInspectorRecording r => _recordingLabel(r),
-              final ApiInspectorDone d => _doneLabel(d),
-              _ => '🔍',
+            final Widget bubbleChild = switch (state) {
+              ApiInspectorIdle() => const Icon(
+                  Icons.wifi_tethering,
+                  color: Colors.white,
+                  size: 24,
+                ),
+              ApiInspectorRecording(:final secondsLeft, :final count) =>
+                _recordingChild(secondsLeft, count),
+              ApiInspectorDone(:final records, :final errorCount) =>
+                _doneChild(records.length, errorCount),
             };
 
             return AssistiveTouchOverlay(
@@ -162,7 +168,7 @@ class _ApiInspectorOverlayState extends State<ApiInspectorOverlay> {
                 final bubbleCore = _Bubble(
                   size: widget.bubbleSize,
                   bg: bg,
-                  label: label,
+                  child: bubbleChild,
                 );
 
                 Widget bubble = bubbleCore;
@@ -198,63 +204,136 @@ class _ApiInspectorOverlayState extends State<ApiInspectorOverlay> {
     );
   }
 
-  String _recordingLabel(ApiInspectorRecording r) {
-    final parts = <String>[];
-    if (widget.showSecondsInLabel) {
-      parts.add('${r.secondsLeft}s');
+  Widget _recordingChild(int secondsLeft, int count) {
+    final hasSec = widget.showSecondsInLabel;
+    final hasCount = widget.showRequestCountInLabel;
+
+    if (!hasSec && !hasCount) {
+      return const Text(
+        'REC',
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.5,
+        ),
+      );
     }
-    if (widget.showRequestCountInLabel) {
-      parts.add('${r.count} req');
-    }
-    if (parts.isEmpty) {
-      return 'REC';
-    }
-    return parts.join('\n');
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (hasSec)
+          Text(
+            '${secondsLeft}s',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              height: 1.1,
+            ),
+          ),
+        if (hasCount)
+          Text(
+            '$count req',
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.72),
+              fontSize: 9,
+              fontWeight: FontWeight.w600,
+              height: 1.3,
+            ),
+          ),
+      ],
+    );
   }
 
-  String _doneLabel(ApiInspectorDone d) {
-    if (widget.showDoneErrorCountInLabel && d.errorCount > 0) {
-      return '⚠ ${d.errorCount}\n${d.records.length}';
+  Widget _doneChild(int total, int errorCount) {
+    final showErrors = widget.showDoneErrorCountInLabel && errorCount > 0;
+
+    if (showErrors) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '$errorCount err',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              height: 1.1,
+            ),
+          ),
+          Text(
+            '/ $total',
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.65),
+              fontSize: 9,
+              fontWeight: FontWeight.w600,
+              height: 1.3,
+            ),
+          ),
+        ],
+      );
     }
-    return '✓ ${d.records.length}';
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.check_circle_outline, color: Colors.white, size: 18),
+        Text(
+          '$total',
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.85),
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            height: 1.2,
+          ),
+        ),
+      ],
+    );
   }
 }
 
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.size, required this.bg, required this.label});
+  const _Bubble({required this.size, required this.bg, required this.child});
 
   final double size;
   final Color bg;
-  final String label;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
+    final lighter = Color.lerp(bg, Colors.white, 0.15)!;
+    final darker = Color.lerp(bg, Colors.black, 0.35)!;
+
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: bg.withValues(alpha: 0.88),
         shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [lighter, darker],
+        ),
         boxShadow: [
           BoxShadow(
-            color: bg.withValues(alpha: 0.45),
-            blurRadius: 10,
-            spreadRadius: 2,
+            color: bg.withValues(alpha: 0.6),
+            blurRadius: 20,
+            spreadRadius: 0,
+          ),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.4),
+            blurRadius: 8,
+            offset: const Offset(0, 4),
           ),
         ],
-      ),
-      child: Center(
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            height: 1.3,
-          ),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.22),
+          width: 1.5,
         ),
       ),
+      child: Center(child: child),
     );
   }
 }
@@ -286,6 +365,13 @@ class _RecordingBadge extends StatelessWidget {
         color: bg,
         shape: BoxShape.circle,
         border: Border.all(color: Colors.white, width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: bg.withValues(alpha: 0.5),
+            blurRadius: 6,
+            spreadRadius: 0,
+          ),
+        ],
       ),
       alignment: Alignment.center,
       child: shouldShowCount

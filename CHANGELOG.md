@@ -1,3 +1,10 @@
+## 0.0.5
+
+- **UI overhaul**: Full dark-theme redesign across all inspector screens.
+  - List screen: method-specific badge colors (GET/POST/PUT/DELETE/PATCH), stats bar showing total/OK/error counts, monospace path + muted host split, status code pill, separator-based rows.
+  - Detail screen: dark code blocks, method pill in AppBar, color-matched chips with monospace font, copy button per section, dark floating snackbar, red border accent on error sections.
+  - Bubble: gradient fill with colored glow, glassy white border, `wifi_tethering` icon for idle state, stacked seconds + req-count for recording, checkmark + count for done.
+
 ## 0.0.4
 
 - **Navigator context fix**: Added `navigatorKey` parameter to `ApiInspectorController`. When the overlay is placed inside `MaterialApp`'s `builder` (the recommended pattern), its context sits above the Navigator — passing the same `GlobalKey<NavigatorState>` to both `MaterialApp` and the controller resolves the "Navigator operation requested with a context that does not include a Navigator" crash on auto-navigate and bubble tap.
