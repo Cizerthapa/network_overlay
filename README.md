@@ -7,6 +7,19 @@ Assistive Touch-style draggable floating bubble overlay for Flutter (snap-to-edg
 
 **Automatically disabled in release mode** — zero overhead in production builds.
 
+## Preview
+
+<p align="center">
+  <img src="images/1.jpg" height="400" />
+  <img src="images/2.jpg" height="400" />
+  <img src="images/3.png" height="400" />
+</p>
+<p align="center">
+  <img src="images/4.png" height="400" />
+  <img src="images/5.png" height="400" />
+  <img src="images/6.png" height="400" />
+</p>
+
 ## Install
 
 ```yaml
