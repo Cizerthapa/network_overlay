@@ -1,3 +1,7 @@
+## 0.0.6
+
+- **Documentation**: Added preview images to README to show what the inspector looks like.
+
 ## 0.0.5
 
 - **UI overhaul**: Full dark-theme redesign across all inspector screens.
