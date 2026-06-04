@@ -55,12 +55,35 @@ class ApiInspectorDone extends ApiInspectorState {
 /// - [ApiInspectorService] as the in-memory store
 /// - [ApiInspectorInterceptor] to collect Dio traffic
 /// - [ApiInspectorOverlay] to render the floating bubble
+///
+/// When [ApiInspectorOverlay] is placed inside [MaterialApp]'s `builder`
+/// (the recommended pattern), its context sits above the Navigator and cannot
+/// be used for navigation. Pass the same [navigatorKey] you give to
+/// [MaterialApp] so the controller can reach the Navigator directly:
+///
+/// ```dart
+/// final _navigatorKey = GlobalKey<NavigatorState>();
+/// final controller = ApiInspectorController(navigatorKey: _navigatorKey);
+///
+/// MaterialApp(
+///   navigatorKey: _navigatorKey,
+///   builder: (context, child) => Stack(children: [
+///     if (child != null) child,
+///     ApiInspectorOverlay(controller: controller),
+///   ]),
+/// )
+/// ```
 class ApiInspectorController {
   /// Creates an [ApiInspectorController].
   ///
   /// [service] defaults to a new [ApiInspectorService] when omitted.
+  ///
+  /// Provide [navigatorKey] (the same key passed to [MaterialApp]) when the
+  /// overlay is placed inside [MaterialApp]'s `builder` — that context is
+  /// above the Navigator and cannot push routes on its own.
   ApiInspectorController({
     ApiInspectorService? service,
+    this.navigatorKey,
     this.recordingDurationSeconds = 20,
     this.tickInterval = const Duration(seconds: 1),
     bool overlayVisible = false,
@@ -71,6 +94,11 @@ class ApiInspectorController {
             ValueNotifier<ApiInspectorState>(const ApiInspectorIdle());
 
   final ApiInspectorService _service;
+
+  /// Optional navigator key, required when [ApiInspectorOverlay] is placed
+  /// inside [MaterialApp]'s `builder` (whose context is above the Navigator).
+  /// Pass the same key to [MaterialApp.navigatorKey].
+  final GlobalKey<NavigatorState>? navigatorKey;
 
   /// How many seconds a capture session lasts before auto-stopping.
   final int recordingDurationSeconds;
@@ -134,20 +162,16 @@ class ApiInspectorController {
   /// Recommended handler for bubble tap.
   ///
   /// - If capture is done, opens the calls list screen.
-  /// - Otherwise, toggles capture. If capture transitions to done, opens the
-  ///   calls list.
+  /// - Otherwise, toggles capture. Auto-navigation on Recording→Done is
+  ///   handled by [ApiInspectorOverlay]'s state listener (covers both
+  ///   manual stop and timer-based auto-stop).
   void onBubbleTap(BuildContext context) {
     final state = stateListenable.value;
     if (state is ApiInspectorDone) {
       _openCallsScreen(context, state.records);
       return;
     }
-
     toggleCapture();
-    final newState = stateListenable.value;
-    if (newState is ApiInspectorDone) {
-      _openCallsScreen(context, newState.records);
-    }
   }
 
   void _startRecording() {
@@ -198,7 +222,9 @@ class ApiInspectorController {
   }
 
   void _openCallsScreen(BuildContext context, List<ApiCallRecord> records) {
-    Navigator.of(context, rootNavigator: true).push(
+    final nav = navigatorKey?.currentState ??
+        Navigator.of(context, rootNavigator: true);
+    nav.push(
       MaterialPageRoute<void>(
         builder: (_) => ApiCallsListScreen(controller: this, records: records),
       ),
