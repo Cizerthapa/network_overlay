@@ -9,3 +9,4 @@ export 'src/inspector/api_inspector_service.dart';
 export 'src/inspector/ui/api_call_detail_screen.dart';
 export 'src/inspector/ui/api_calls_list_screen.dart';
 export 'src/inspector/ui/api_inspector_overlay.dart';
+export 'src/inspector/util/curl_generator.dart';

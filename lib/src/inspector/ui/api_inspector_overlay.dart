@@ -36,6 +36,7 @@ class ApiInspectorOverlay extends StatefulWidget {
     this.showRecordingBadge = true,
     this.showRecordingErrorCountInBadge = true,
     this.badgeDiameter = 16.0,
+    this.enabled,
   });
 
   /// The controller that drives overlay visibility and state.
@@ -67,6 +68,11 @@ class ApiInspectorOverlay extends StatefulWidget {
 
   /// Diameter of the recording badge in logical pixels.
   final double badgeDiameter;
+
+  /// Forces the overlay on or off. Defaults to `!kReleaseMode`, so the bubble
+  /// never renders in production builds. Pass `true` alongside
+  /// `ApiInspectorInterceptor(enabled: true)` for release QA builds.
+  final bool? enabled;
 
   @override
   State<ApiInspectorOverlay> createState() => _ApiInspectorOverlayState();
@@ -111,7 +117,7 @@ class _ApiInspectorOverlayState extends State<ApiInspectorOverlay> {
 
   @override
   Widget build(BuildContext context) {
-    if (kReleaseMode) return const SizedBox.shrink();
+    if (!(widget.enabled ?? !kReleaseMode)) return const SizedBox.shrink();
 
     return ValueListenableBuilder<bool>(
       valueListenable: widget.controller.overlayVisibleListenable,
@@ -152,8 +158,18 @@ class _ApiInspectorOverlayState extends State<ApiInspectorOverlay> {
                   color: Colors.white,
                   size: 24,
                 ),
-              ApiInspectorRecording(:final secondsLeft, :final count) =>
-                _recordingChild(secondsLeft, count),
+              ApiInspectorRecording(
+                :final secondsLeft,
+                :final count,
+                :final isContinuous,
+                :final elapsedSeconds,
+              ) =>
+                _recordingChild(
+                  secondsLeft,
+                  count,
+                  isContinuous: isContinuous,
+                  elapsedSeconds: elapsedSeconds,
+                ),
               ApiInspectorDone(:final records, :final errorCount) =>
                 _doneChild(records.length, errorCount),
             };
@@ -204,7 +220,12 @@ class _ApiInspectorOverlayState extends State<ApiInspectorOverlay> {
     );
   }
 
-  Widget _recordingChild(int secondsLeft, int count) {
+  Widget _recordingChild(
+    int secondsLeft,
+    int count, {
+    required bool isContinuous,
+    required int elapsedSeconds,
+  }) {
     final hasSec = widget.showSecondsInLabel;
     final hasCount = widget.showRequestCountInLabel;
 
@@ -220,31 +241,54 @@ class _ApiInspectorOverlayState extends State<ApiInspectorOverlay> {
       );
     }
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (hasSec)
-          Text(
-            '${secondsLeft}s',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              height: 1.1,
+    return Semantics(
+      label: isContinuous
+          ? 'Recording continuously, tap to stop'
+          : 'Recording, $secondsLeft seconds left',
+      button: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (hasSec)
+            Text(
+              isContinuous ? _elapsedLabel(elapsedSeconds) : '${secondsLeft}s',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                height: 1.1,
+              ),
             ),
-          ),
-        if (hasCount)
-          Text(
-            '$count req',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.72),
-              fontSize: 9,
-              fontWeight: FontWeight.w600,
-              height: 1.3,
+          if (isContinuous && !hasCount)
+            Text(
+              'tap to stop',
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.72),
+                fontSize: 8,
+                fontWeight: FontWeight.w600,
+                height: 1.3,
+              ),
             ),
-          ),
-      ],
+          if (hasCount)
+            Text(
+              '$count req',
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.72),
+                fontSize: 9,
+                fontWeight: FontWeight.w600,
+                height: 1.3,
+              ),
+            ),
+        ],
+      ),
     );
+  }
+
+  /// Formats elapsed seconds as `m:ss` for the continuous-mode label.
+  String _elapsedLabel(int elapsedSeconds) {
+    final minutes = elapsedSeconds ~/ 60;
+    final seconds = (elapsedSeconds % 60).toString().padLeft(2, '0');
+    return '$minutes:$seconds';
   }
 
   Widget _doneChild(int total, int errorCount) {

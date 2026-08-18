@@ -17,17 +17,29 @@ class ApiInspectorIdle extends ApiInspectorState {
   const ApiInspectorIdle();
 }
 
-/// Inspector is currently recording calls for a limited time window.
+/// Inspector is currently recording calls.
+///
+/// Recording either runs for a limited time window (countdown, see
+/// [secondsLeft]) or continuously until stopped (see [isContinuous]).
 class ApiInspectorRecording extends ApiInspectorState {
   /// Creates an [ApiInspectorRecording] state.
   const ApiInspectorRecording({
     required this.secondsLeft,
     required this.count,
     required this.errorCount,
+    this.isContinuous = false,
+    this.elapsedSeconds = 0,
   });
 
-  /// Seconds remaining in the current capture window.
+  /// Seconds remaining in the current capture window. Always `0` when
+  /// [isContinuous] is true.
   final int secondsLeft;
+
+  /// Whether this session records until stopped manually (no countdown).
+  final bool isContinuous;
+
+  /// Seconds elapsed since the session started.
+  final int elapsedSeconds;
 
   /// Number of calls captured so far in this session.
   final int count;
@@ -81,6 +93,10 @@ class ApiInspectorController {
   /// Provide [navigatorKey] (the same key passed to [MaterialApp]) when the
   /// overlay is placed inside [MaterialApp]'s `builder` — that context is
   /// above the Navigator and cannot push routes on its own.
+  ///
+  /// [recordingDurationSeconds] controls the capture window. A positive value
+  /// runs a countdown and auto-stops at zero; `0` or a negative value enables
+  /// continuous mode, where recording runs until the bubble is tapped again.
   ApiInspectorController({
     ApiInspectorService? service,
     this.navigatorKey,
@@ -101,7 +117,15 @@ class ApiInspectorController {
   final GlobalKey<NavigatorState>? navigatorKey;
 
   /// How many seconds a capture session lasts before auto-stopping.
+  ///
+  /// Set to `0` (or a negative value) for **continuous mode**: there is no
+  /// countdown and recording only ends on [toggleCapture] (bubble tap) or
+  /// [reset].
   final int recordingDurationSeconds;
+
+  /// Whether capture sessions run until stopped manually instead of
+  /// auto-stopping after [recordingDurationSeconds].
+  bool get isContinuous => recordingDurationSeconds <= 0;
 
   /// How often the recording state is updated with elapsed time / call counts.
   final Duration tickInterval;
@@ -118,6 +142,7 @@ class ApiInspectorController {
   Timer? _timer;
   int _secondsLeft = 0;
   int _remainingMs = 0;
+  int _elapsedMs = 0;
 
   /// Whether a capture session is currently active.
   bool get isRecording => _service.isRecording;
@@ -176,14 +201,23 @@ class ApiInspectorController {
 
   void _startRecording() {
     _service.startRecording();
-    _remainingMs = recordingDurationSeconds * 1000;
-    _secondsLeft = recordingDurationSeconds;
+    _elapsedMs = 0;
+    _remainingMs = isContinuous ? 0 : recordingDurationSeconds * 1000;
+    _secondsLeft = isContinuous ? 0 : recordingDurationSeconds;
     _emitRecording();
 
     _timer?.cancel();
     _timer = Timer.periodic(tickInterval, (_) {
       final tickMs =
           tickInterval.inMilliseconds <= 0 ? 1 : tickInterval.inMilliseconds;
+      _elapsedMs += tickMs;
+
+      if (isContinuous) {
+        // No countdown: ticks only refresh elapsed time and call counts.
+        _emitRecording();
+        return;
+      }
+
       _remainingMs -= tickMs;
       if (_remainingMs < 0) {
         _remainingMs = 0;
@@ -212,6 +246,8 @@ class ApiInspectorController {
       secondsLeft: _secondsLeft,
       count: records.length,
       errorCount: _countErrors(records),
+      isContinuous: isContinuous,
+      elapsedSeconds: _elapsedMs ~/ 1000,
     );
   }
 

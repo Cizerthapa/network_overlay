@@ -11,6 +11,8 @@ class ApiCallRecord {
     required this.duration,
     this.requestBody,
     this.responseBody,
+    this.requestHeaders = const <String, String>{},
+    this.responseHeaders = const <String, List<String>>{},
     this.errorMessage,
     this.stackTrace,
   });
@@ -41,6 +43,13 @@ class ApiCallRecord {
 
   /// Decoded response body, if any.
   final dynamic responseBody;
+
+  /// Request headers sent with this call. Sensitive values may be redacted.
+  final Map<String, String> requestHeaders;
+
+  /// Response headers received for this call, one entry per header name with
+  /// all of its values. Sensitive values may be redacted.
+  final Map<String, List<String>> responseHeaders;
 
   /// Best-effort error message when the call failed (timeouts, socket errors,
   /// non-2xx, etc).

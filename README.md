@@ -100,13 +100,53 @@ MaterialApp(
 |---|---|---|
 | `service` | new instance | Shared `ApiInspectorService` store |
 | `navigatorKey` | `null` | Required when overlay is in `MaterialApp.builder` |
-| `recordingDurationSeconds` | `20` | How long a capture session lasts |
+| `recordingDurationSeconds` | `20` | How long a capture session lasts. Use `0` for continuous mode |
 | `overlayVisible` | `false` | Whether the bubble starts visible |
 | `initialPosition` | `Offset(-20, 200)` | Starting position of the bubble |
+
+### Continuous vs. timed capture
+
+By default a capture session runs for `recordingDurationSeconds` (20 s) and stops
+itself, opening the call list. Pass `0` (or a negative value) for **continuous
+mode**: the bubble shows elapsed time (`0:07`) instead of a countdown and keeps
+recording until you tap it again.
+
+```dart
+final controller = ApiInspectorController(
+  navigatorKey: _navigatorKey,
+  recordingDurationSeconds: 0, // record until tapped again
+);
+```
+
+### `ApiInspectorService` options
+
+| Parameter | Default | Description |
+|---|---|---|
+| `maxRecords` | `200` | Records kept in memory; the oldest is dropped past the cap. `0` = unbounded |
+
+### `ApiInspectorInterceptor` options
+
+| Parameter | Default | Description |
+|---|---|---|
+| `enabled` | `!kReleaseMode` | Force recording on/off, e.g. `true` for a release QA build |
+| `maxBodyLength` | `100 * 1024` | Bodies larger than this are stored truncated with a `… (truncated, N bytes total)` marker |
+| `redactedHeaders` | `{authorization, cookie, set-cookie}` | Header names (case-insensitive) whose values are masked with `••••••` in the record and in the generated cURL. Pass `{}` to disable |
+
+### Headers in the detail screen
+
+Captured request and response headers are shown as their own copyable
+"Request Headers" / "Response Headers" sections, with redacted values masked.
 
 ### Release mode
 
 `ApiInspectorOverlay` returns an empty widget and `ApiInspectorInterceptor` becomes a transparent pass-through when `kReleaseMode` is `true`. No recording, no UI, no overhead — safe to leave wired up for production.
+
+For a release QA build you can opt back in explicitly:
+
+```dart
+ApiInspectorInterceptor(_inspectorService, enabled: true);
+ApiInspectorOverlay(controller: _inspectorController, enabled: true);
+```
 
 ---
 
