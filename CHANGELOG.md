@@ -1,3 +1,14 @@
+## Unreleased
+
+- **Header capture**: `ApiCallRecord` now carries `requestHeaders` and `responseHeaders`, shown as copyable sections in the detail screen.
+- **Header redaction**: `ApiInspectorInterceptor(redactedHeaders: ...)` masks sensitive values (`authorization`, `cookie`, `set-cookie` by default) in stored records and in generated cURL commands. Pass `{}` to disable.
+- **Bounded memory**: `ApiInspectorService(maxRecords: 200)` evicts the oldest record past the cap, and `ApiInspectorInterceptor(maxBodyLength: 100 KB)` stores oversized bodies as a truncated string.
+- **Continuous recording**: `recordingDurationSeconds: 0` records until the bubble is tapped again; the bubble shows elapsed time instead of a countdown. `ApiInspectorRecording` gains `isContinuous` and `elapsedSeconds`.
+- **Release opt-in**: `ApiInspectorInterceptor(enabled: ...)` and `ApiInspectorOverlay(enabled: ...)` override the default `!kReleaseMode` behavior for QA builds.
+- **Tests**: Added unit tests for the service, controller, interceptor, and cURL generator.
+
+All changes are backward-compatible.
+
 ## 0.0.6
 
 - **Documentation**: Added preview images to README to show what the inspector looks like.

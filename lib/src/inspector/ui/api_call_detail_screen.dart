@@ -63,6 +63,12 @@ class ApiCallDetailScreen extends StatelessWidget {
     }
   }
 
+  String _formatHeaders(Map<String, List<String>> headers) {
+    if (headers.isEmpty) return '—';
+    final keys = headers.keys.toList()..sort();
+    return keys.map((key) => '$key: ${headers[key]!.join(', ')}').join('\n');
+  }
+
   @override
   Widget build(BuildContext context) {
     final statusColor = _statusColor(record.statusCode);
@@ -139,6 +145,27 @@ class ApiCallDetailScreen extends StatelessWidget {
               'Stack Trace',
               Icons.bug_report_outlined,
               record.stackTrace!,
+            ),
+          ],
+          if (record.requestHeaders.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _codeSection(
+              context,
+              'Request Headers',
+              Icons.north_east,
+              _formatHeaders(
+                record.requestHeaders
+                    .map((key, value) => MapEntry(key, <String>[value])),
+              ),
+            ),
+          ],
+          if (record.responseHeaders.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _codeSection(
+              context,
+              'Response Headers',
+              Icons.south_west,
+              _formatHeaders(record.responseHeaders),
             ),
           ],
           const SizedBox(height: 10),

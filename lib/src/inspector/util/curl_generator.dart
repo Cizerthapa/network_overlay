@@ -2,17 +2,29 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 
+/// Placeholder substituted for the value of a redacted header.
+const String kRedactedValue = '••••••';
+
 /// Generates a cURL command string from the given Dio [RequestOptions].
-String generateCurl(RequestOptions options) {
+///
+/// Header names listed in [redactedHeaders] (compared case-insensitively) have
+/// their values replaced with [kRedactedValue].
+String generateCurl(
+  RequestOptions options, {
+  Set<String> redactedHeaders = const <String>{},
+}) {
   final method = options.method.toUpperCase();
   final uri = options.uri.toString();
 
   final parts = <String>['curl', '-X', _shellQuote(method)];
 
+  final redacted = redactedHeaders.map((e) => e.toLowerCase()).toSet();
+
   // Headers
   options.headers.forEach((key, value) {
     if (value == null) return;
-    parts.addAll(['-H', _shellQuote('$key: $value')]);
+    final shown = redacted.contains(key.toLowerCase()) ? kRedactedValue : value;
+    parts.addAll(['-H', _shellQuote('$key: $shown')]);
   });
 
   // Body
